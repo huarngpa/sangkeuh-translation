@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>English captions</title>
+<style>
+body{background:black;margin:0;display:grid;place-items:end center;height:100dvh}
+p{margin:0 0 7vh;width:90%;text-align:center;color:white;font:650 min(5vw,9vh)/1.2 system-ui;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 6px #000}
+span:not(:empty){background:#000b;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+</style>
+<p><span></span></p>
+<script>
+if(new URLSearchParams(location.search).get('theme')==='overlay')document.body.style.background='transparent'
+const line=document.querySelector('span')
+let expiry
+async function refresh(){
+  try{
+    const response=await fetch('/caption',{signal:AbortSignal.timeout(1200)})
+    if(!response.ok)throw Error()
+    const {text,remaining}=await response.json()
+    if(text!==line.textContent) line.textContent=text
+    clearTimeout(expiry)
+    expiry=setTimeout(()=>line.textContent='',remaining*1000)
+    parent.postMessage({live:!!text},location.origin)
+  }catch{
+    line.textContent=''
+    parent.postMessage({offline:true},location.origin)
+  }
+  setTimeout(refresh,120)
+}
+refresh()
+</script>
+</html>

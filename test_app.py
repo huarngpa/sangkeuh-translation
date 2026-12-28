@@ -1,0 +1,39 @@
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app import app
+
+client = TestClient(app)
+headers = {"origin": "http://testserver", "x-studio": "1"}
+
+
+class StudioTests(unittest.TestCase):
+    def test_publish_clear_expire(self):
+        with patch("app.monotonic", return_value=10) as clock:
+            def send(text):
+                return client.post("/caption", headers=headers, json={"text": text}).json()["text"]
+
+            self.assertEqual(send("Hello"), "Hello")
+            self.assertEqual(client.get("/caption").json()["text"], "Hello")
+            self.assertEqual(send(""), "")
+            self.assertEqual(client.get("/caption").json()["text"], "")
+            send("Again")
+            clock.return_value = 21
+            self.assertEqual(client.get("/caption").json()["text"], "")
+
+    def test_reject_foreign_origin(self):
+        res = client.post("/caption", headers={**headers, "origin": "https://example.org"}, json={"text":"Hi"})
+        self.assertEqual(res.status_code, 403)
+
+    def test_audio_bounds(self):
+        for size in (0, 6401, 320002):
+            self.assertEqual(client.post("/speech", headers=headers, content=bytes(size)).status_code, 400)
+
+    def test_recognition_stays_private(self):
+        client.post("/caption", headers=headers, json={"text":""})
+        with patch("app.recognize", return_value="private"):
+            res = client.post("/speech", headers=headers, content=bytes(32000))
+            self.assertEqual(res.json()["text"], "private")
+            self.assertEqual(client.get("/caption").json()["text"], "")
