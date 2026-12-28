@@ -1,0 +1,70 @@
+import os
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+import httpx
+
+import translation as tr
+from test_app import client, headers
+
+
+class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_contract(self):
+        cases = [
+            ("openai", {"status": "completed", "output": [{"type": "reasoning"},
+                {"type": "message", "content": [{"type": "output_text", "text": "Hello"}]}]}),
+            ("gemini", {"candidates": [{"finishReason": "STOP", "content": {"parts": [
+                {"thought": True, "text": "internal"}, {"text": "Hello"}]}}]}),
+            ("ollama", {"response": "Hello"}),
+        ]
+        with patch.dict(os.environ, OPENAI_API_KEY="test", GEMINI_API_KEY="test"):
+            for name, response in cases:
+                adapter = tr.build(name)
+                adapter.post = AsyncMock(return_value=response)
+                self.assertEqual(await tr.translate(adapter, "source"), "Hello")
+
+    async def test_bedrock(self):
+        adapter = tr.build("bedrock", "example")
+        runtime = Mock()
+        runtime.converse.return_value = {"stopReason": "end_turn", "output": {
+            "message": {"content": [{"reasoningContent": {}}, {"text": "Hello"}]}}}
+        adapter.client = lambda: runtime
+        self.assertEqual(await tr.translate(adapter, "source"), "Hello")
+        self.assertEqual(runtime.converse.call_args.kwargs["modelId"], "example")
+        runtime.converse.return_value["stopReason"] = "max_tokens"
+        with self.assertRaises(tr.NoTranslation):
+            await tr.translate(adapter, "source")
+
+    async def test_missing_key_no_network(self):
+        with patch.dict(os.environ, OPENAI_API_KEY=""), patch.object(tr.OpenAI, "post") as post:
+            with self.assertRaises(tr.TranslationError):
+                await tr.translate(tr.build("openai"), "source")
+            post.assert_not_called()
+
+    async def test_reject_unusable(self):
+        for draft in ["", "UNKNOWN", "source", "I don't know.", "a"*181]:
+            with self.assertRaises(tr.NoTranslation):
+                await tr.translate(Mock(translate=AsyncMock(return_value=draft)), "source")
+
+    def test_no_silent_switch(self):
+        with patch("app.provider", "bedrock"), patch("app.translator") as adapter:
+            response = client.post("/translate", headers=headers, json={"text": "source"})
+            self.assertEqual(response.status_code, 409)
+            adapter.translate.assert_not_called()
+
+    def test_api_failure_is_private(self):
+        with patch("app.provider", "ollama"), patch("app.translator") as adapter:
+            adapter.translate = AsyncMock(side_effect=httpx.ConnectError("sensitive data"))
+            response = client.post("/translate", headers=headers, json={"text": "source"})
+            self.assertEqual(response.status_code, 503)
+            self.assertNotIn("sensitive", response.text)
+            adapter.translate.assert_awaited_once()
+
+    def test_remote_contract(self):
+        with patch("app.provider", "bedrock"), patch("app.translator") as adapter:
+            adapter.translate = AsyncMock(return_value="English")
+            info = client.get("/translation-info").json()
+            self.assertEqual(info, {"provider": "bedrock", "remote": True})
+            response = client.post("/translate", headers={**headers, "X-Provider": "bedrock"},
+                                   json={"text": "source"})
+            self.assertEqual(response.json(), {"text": "English"})

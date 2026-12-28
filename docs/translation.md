@@ -1,0 +1,46 @@
+# Swapping Falam translation providers
+
+Speech recognition stays on this computer. The server loads one translator at startup. The interface is `async translate(text: str) -> str` for Falam Chin to English. A provider can decline a translation or report a service failure. The common wrapper rejects empty, oversized, incomplete and certain unusable results. It cannot verify meaning.
+
+Copy `.env.example` to `.env`, set the provider and optionally its model, then restart the service and reload the browser. Environment variables override the file. Keep keys server-side. The browser shows the provider and refuses to send a translation through a provider different from the one it loaded. There is no automatic fallback.
+
+| TRANSLATION_PROVIDER | Default model | Requirements |
+| --- | --- | --- |
+| ollama | llama3.2 | Local Ollama on port 11434 |
+| bedrock | openai.gpt-oss-120b-1:0 | AWS SDK credentials, region and permission to invoke the selected model |
+| openai | gpt-5.4 | OPENAI_API_KEY |
+| gemini | gemini-2.5-flash | GEMINI_API_KEY |
+
+To try Kimi for one session with existing AWS access, stop the local server first, then run the following.
+
+```sh
+TRANSLATION_PROVIDER=bedrock TRANSLATION_MODEL=moonshotai.kimi-k2.5 ./start.command
+```
+
+Remote providers receive the recognized or typed Falam text and translation instructions. Expect provider charges and data processing. Use public or consented material. To switch back, stop and restart without overrides or remote settings in .env.
+
+## Repeat a comparison
+
+```sh
+.venv/bin/python benchmark.py docs/smoke.jsonl ollama
+.venv/bin/python benchmark.py docs/smoke.jsonl bedrock:moonshotai.kimi-k2.5 bedrock:deepseek.v3.2
+```
+
+Each line of the input has an id, falam text and expected English meaning. Only falam goes into the prompt. Each output line includes the model, draft or failure, expected meaning and elapsed seconds. Review meaning with a fluent speaker. The first service error stops further calls for that provider. Smoke examples are short excerpts from [Falam Common Language Bible, Luke 1](https://www.bible.com/bible/389/LUK.1.FCL), Bible Society of Myanmar. The file contains three of the eight initial checks.
+
+## First comparison, December 28, 2026
+
+Eight separate fragments from Luke 1 verses 1, 5, 7, 12, 13 (three fragments) and 15. Compared with the [English passage](https://www.biblegateway.com/passage/?search=Luke+1%3A1-15&version=KJV) for key meaning, including who did what, relationships and negatives. Missing or incomplete answers count as failures. These are preliminary judgments by the coding assistant on one passage, without native-speaker review. They do not measure general accuracy. Latency includes the provider call and excludes recognition.
+
+| Model | Main meaning preserved | Median seconds |
+| --- | --- | --- |
+| Local llama3.2 | 0/8 | 0.67 |
+| Bedrock openai.gpt-oss-120b-1:0 | 0/8 | 2.04 |
+| Bedrock qwen.qwen3-next-80b-a3b | 0/8 | 0.37 |
+| Bedrock deepseek.v3.2 | 3/8 | 0.79 |
+| Bedrock moonshotai.kimi-k2.5 | 3/8 | 0.51 |
+| Bedrock mistral.mistral-large-3-675b-instruct | 0/8 | 0.37 |
+
+DeepSeek passed 1, 12 and 13b. Kimi passed 12, 13a and 13b. Both missed the elderly couple's circumstances in verse 7. Direct OpenAI and Gemini adapters were tested with simulated responses only. The Bedrock GPT-OSS result says nothing about direct GPT-5.4 performance.
+
+A separate Kimi check through the app used eight machine transcripts of the [MegaVoice Luke sample in the Parte variety](https://megavoice.com/media-cloud/m037894-luke-cfm-falam-chin-audio-bible/). Four returned no translation. Only the pair of names clearly matched. These are different excerpts and a different variety from the clean-text test. There is no verbatim reference for scoring recognition. Obtain matched audio, verbatim Falam and English meaning from fluent speakers before judging recognition or choosing an automatic caption provider.

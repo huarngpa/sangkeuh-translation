@@ -6,7 +6,7 @@ let stream, context, node, chunks, timer, busy=false, revision=0
 async function post(path,body){
   const binary=body instanceof Int16Array
   const response=await fetch('/'+path,{
-    method:'POST',headers:{'X-Studio':'1','Content-Type':binary?'application/octet-stream':'application/json'},
+    method:'POST',headers:{'X-Studio':'1','X-Provider':displayedProvider,'Content-Type':binary?'application/octet-stream':'application/json'},
     body:binary?body:JSON.stringify({text:body})
   })
   const data=await response.json()
@@ -60,7 +60,7 @@ async function infer(audio){
       if(!text)return notice('No words recognized. Check the signal and try again.')
       source.value=text
     }
-    notice('Drafting English with local Llama 3.2…')
+    notice('Drafting English…')
     const text=await post('translate',source.value.trim())
     if(current===revision){
       draft.value=text

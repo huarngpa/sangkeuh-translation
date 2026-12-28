@@ -23,7 +23,7 @@ function state(text, label, disabled = false) {
 async function send(path, body) {
   const response = await fetch(path, {
     method: 'POST',
-    headers: {'X-Studio':'1', 'Content-Type':path === '/speech' ? 'application/octet-stream' : 'application/json'},
+    headers: {'X-Studio':'1','X-Provider':displayedProvider, 'Content-Type':path === '/speech' ? 'application/octet-stream' : 'application/json'},
     body, signal: AbortSignal.timeout(90000)
   })
   const data = await response.json()
