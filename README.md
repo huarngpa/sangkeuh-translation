@@ -1,6 +1,8 @@
 # Sangkeuh Translation
 
-Local rehearsal tool for Falam Chin → English captions. Record one phrase, review the transcript and English draft, then send a caption to a projector or OBS. Manual English captions work independently of the microphone and language models.
+Open [Falam → English](http://127.0.0.1:8765/) and click **Record**. Allow microphone access the first time. Speak a short Falam phrase into the default microphone and pause. English appears automatically with the recognized Falam underneath. The first translation may take a minute.
+
+Recording ends after about a second of quiet or ten seconds total. Click **Stop** to finish earlier. Background noise may prevent silence detection. Results are experimental and stay on the translation page.
 
 ## Run locally
 
@@ -13,9 +15,9 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/)
 
 Setup downloads Python dependencies, about 4 GB of [MMS speech weights](https://huggingface.co/facebook/mms-1b-all) including the cfm adapter, and the llama3.2 Ollama model if missing. MMS uses CC BY-NC 4.0. Check license suitability before use. Use Control-C in the server terminal to stop.
 
-## First rehearsal
+## Optional AV studio
 
-1. In Chrome, open the [operator studio](http://127.0.0.1:8765/). Choose **Open display** and move that window to an extended monitor. Enter fullscreen. The display starts black.
+1. In Chrome, open the [operator studio](http://127.0.0.1:8765/web/studio.html). Choose **Open display** and move that window to an extended monitor. Enter fullscreen. The display starts black.
 2. Choose **Load test caption**, then **Send live**. Check readability. Press Escape in the operator window to clear. Captions also expire after 10 seconds.
 3. In OBS on this computer, add a browser source using `http://127.0.0.1:8765/display?theme=overlay` at the production resolution for a transparent background.
 4. Choose **Enable audio** and allow microphone access. Pick a browser-visible device. Use a mono speech submix for a multichannel interface. The app initially opens the system default to obtain permission and device names. Verify the meter and avoid clipping.

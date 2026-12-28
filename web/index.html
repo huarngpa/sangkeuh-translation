@@ -2,35 +2,26 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sangkeuh • Caption studio</title>
-<link rel="stylesheet" href="/web/style.css">
-<header><div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M4 14v6m6-12v18m7-22v26m7-21v16m6-11v6"/></svg>Sangkeuh</div>
-<a href="/display" target="_blank" rel="noopener">Open display &nbsp; ↗</a></header>
+<title>Sangkeuh • Falam to English</title>
+<link rel="stylesheet" href="/web/translate.css">
+<body>
+<header><svg width="30" height="30" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M4 14v6m6-12v18m7-22v26m7-21v16m6-11v6"/></svg>Sangkeuh</header>
 <main>
-<div class="row"><h1>Caption studio</h1><span class="pill">Falam Chin &nbsp; → &nbsp; English</span></div>
-<div class="grid">
-<section>
-<h2>Audio input</h2>
-<label for="device">Source</label>
-<select id="device"><option value="">System default</option></select>
-<div id="meter"><i></i></div>
-<div class="row small"><span id="signal">Mic off</span><span>0 dBFS</span></div>
-<div class="actions"><button id="mic">Enable audio</button><button id="record" disabled>Record phrase</button></div>
-<hr>
-<div class="row"><h2>Falam transcript</h2><span class="tag">Experimental</span></div>
-<textarea id="source" maxlength="180" placeholder="Record a phrase or type Falam here…"></textarea>
-<button id="translate">Draft English →</button>
-<p id="notice" role="status">Audio stays on this computer. Record up to 10 seconds per phrase.</p>
+<h1>Falam <span>→</span> English</h1>
+<p id="status" role="status">Record a short phrase. Pause to translate.</p>
+<div id="wave" aria-hidden="true"></div>
+<button id="record">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
+<span>Record</span>
+</button>
+<section hidden aria-live="polite">
+<div>English</div>
+<p id="english"></p>
+<div id="original">Falam</div>
+<p id="falam"></p>
 </section>
-<section>
-<div class="row"><h2>Audience output</h2><span class="status" id="state">Blank</span></div>
-<iframe title="Live audience preview" src="/display"></iframe>
-<div class="row"><label for="draft">English caption</label><button class="link" id="sample">Load test caption</button></div>
-<textarea id="draft" maxlength="180" placeholder="Type a caption or review a translation…"></textarea>
-<div class="actions"><button class="primary" id="take">Send live &nbsp; ↑</button><button id="clear">Clear screen &nbsp; Esc</button></div>
-<p id="output" role="status">Review every draft. Live captions clear after 10 seconds.</p>
-</section>
-</div>
 </main>
-<script src="/web/studio.js"></script>
+<footer>Processed on this Mac &nbsp; · &nbsp; Experimental translation</footer>
+<script src="/web/translate.js"></script>
+</body>
 </html>
