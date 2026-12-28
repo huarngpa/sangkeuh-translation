@@ -6,6 +6,8 @@ Keep the browser open and the computer awake. The page requests a screen wake lo
 
 ## Compare Falam recognition
 
+The [Falam–English speech fine-tuning plan](docs/fine-tuning.md) covers consented recordings, transcript review, mixed-language testing and deployment criteria.
+
 Open [Compare both](http://127.0.0.1:8766/?compare=1) or select **Compare both · Falam only** before pressing Record. Try one short sentence and press Stop. Each audio segment runs through Omnilingual and MMS locally in sequence. This skips English translation and sends no audio to a hosted provider. Ask a fluent listener to compare names, missing words and meaning with what was spoken.
 
 **Omnilingual · Falam** is the default on both translator pages. It uses the [OmniASR LLM 300M v2 conversion](https://huggingface.co/hf-audio/omniasr-llm-300m-v2) with the explicit `cfm_Latn` language hint. **MMS · Falam** uses the original cfm adapter and is faster on the test Mac. Select it if the pending counter keeps climbing. Neither engine has been validated for your speakers. The first request loads the selected model. Comparison keeps both models in memory. The next normal recording unloads the unused model on that server. Use one server at a time on machines with limited memory. Long clips may take longer to transcribe than their recording duration.

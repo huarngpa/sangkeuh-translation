@@ -4,7 +4,7 @@
 
 Sangkeuh connects a speech-only mixer feed to the show computer. During sound check he selects the input and channel, sees the level meter move, and sends a test caption to a preview monitor. He checks line breaks from the back of the room. When ready, he takes captions live. One control immediately blanks the screen. If automation fails, a bilingual operator can type captions using the same output.
 
-The first release covers translated text. Dubbed audio, phone distribution, simultaneous languages and custom model training can follow after the live workflow is proven.
+The first release covers translated text. Dubbed audio, phone distribution and simultaneous audience languages can follow after the live workflow is proven. The [speech fine-tuning plan](fine-tuning.md) starts with a reviewed benchmark for mixed Falam–English speech and defines when to train an adapter.
 
 ## Decisions for the first sound check
 
