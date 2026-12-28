@@ -2,11 +2,10 @@ import asyncio
 import os
 import re
 import secrets
-from functools import lru_cache
-from pathlib import Path
 from time import monotonic
 from typing import Annotated
 
+from speech import ENGINES, recognize
 import diagnostics
 import translation
 from fastapi import FastAPI, HTTPException, Request
@@ -18,7 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 app.mount("/web", StaticFiles(directory="web"))
-models = Path(".models")
+
 speech_lock = asyncio.Lock()
 caption = ""
 expires = 0.0
@@ -91,46 +90,13 @@ def snapshot():
     return {"text": caption if remaining else "", "remaining": remaining}
 
 
-@lru_cache(maxsize=1)
-def load_asr():
-    import torch
-    from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
-
-    processor = Wav2Vec2Processor.from_pretrained(str(models), target_lang="cfm", local_files_only=True)
-    model = Wav2Vec2ForCTC.from_pretrained(
-        str(models), local_files_only=True, use_safetensors=True,
-    )
-    model.load_adapter("cfm", local_files_only=True, use_safetensors=True)
-    model.eval()
-    if torch.backends.mps.is_available() and os.getenv("ASR_DEVICE", "auto") != "cpu":
-        try:
-            model.to("mps")
-        except RuntimeError:
-            model.cpu()
-    return processor, model
-
-
-def recognize(data):
-    import numpy as np
-    import torch
-
-    processor, model = load_asr()
-    samples = np.frombuffer(data, dtype="<i2").astype("float32") / 32768
-    inputs = processor(samples, sampling_rate=16000, return_tensors="pt")
-    with torch.inference_mode():
-        try:
-            tokens = model(**inputs.to(model.device)).logits.argmax(-1).cpu()
-        except (RuntimeError, NotImplementedError):
-            if model.device.type != "mps":
-                raise
-            model.cpu()
-            tokens = model(**inputs.to("cpu")).logits.argmax(-1)
-    return processor.batch_decode(tokens)[0].strip()
-
-
 @app.post("/speech")
 async def speech(request: Request):
     metrics = request.state.metrics
+    engine = request.headers.get("x-recognizer", "omni")
+    if engine not in ENGINES:
+        raise HTTPException(400, "Choose a local speech model.")
+    metrics["engine"] = engine
     if speech_lock.locked():
         metrics["reason"] = "busy"
         raise HTTPException(429, "Recognizer busy. Try again.")
@@ -140,17 +106,15 @@ async def speech(request: Request):
         raise HTTPException(400, "Use 0.2 to 10 seconds of audio.")
     async with speech_lock:
         try:
-            metrics["cold"] = not load_asr.cache_info().currsize
-            text = await asyncio.to_thread(recognize, data)
-            if load_asr.cache_info().currsize:
-                metrics["device"] = load_asr()[1].device.type
+            comparing = request.headers.get("x-compare") == "1"
+            text = await asyncio.to_thread(recognize, data, engine, comparing, metrics)
             metrics["chars"] = len(text)
             if not text:
                 metrics["reason"] = "no_words"
             return {"text": text}
         except Exception as exc:
             metrics["reason"] = type(exc).__name__
-            raise HTTPException(503, "Speech model unavailable. Check the MMS download.") from None
+            raise HTTPException(503, f"Local {engine} recognition failed. Check the model installation or switch recognizers.") from None
 
 
 provider = os.getenv("TRANSLATION_PROVIDER", "ollama").strip().lower()

@@ -4,6 +4,12 @@ Open [Falam → English](http://127.0.0.1:8765/) or the [OpenAI version](http://
 
 Keep the browser open and the computer awake. The page requests a screen wake lock where supported. The transcript follows new lines unless you scroll up. The last 100 lines stay in the browser. This is a rolling display and does not save a recording or full transcript. The AV studio remains separate and requires manual publication.
 
+## Compare Falam recognition
+
+Open [Compare both](http://127.0.0.1:8766/?compare=1) or select **Compare both · Falam only** before pressing Record. Try one short sentence and press Stop. Each audio segment runs through Omnilingual and MMS locally in sequence. This skips English translation and sends no audio to a hosted provider. Ask a fluent listener to compare names, missing words and meaning with what was spoken.
+
+**Omnilingual · Falam** is the default on both translator pages. It uses the [OmniASR LLM 300M v2 conversion](https://huggingface.co/hf-audio/omniasr-llm-300m-v2) with the explicit `cfm_Latn` language hint. **MMS · Falam** uses the original cfm adapter and is faster on the test Mac. Select it if the pending counter keeps climbing. Neither engine has been validated for your speakers. The first request loads the selected model. Comparison keeps both models in memory. The next normal recording unloads the unused model on that server. Use one server at a time on machines with limited memory. Long clips may take longer to transcribe than their recording duration.
+
 ## Run locally
 
 On a Mac with [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/) installed, start Ollama. From the project directory run the following once for setup, then use `./start.command` for subsequent sessions.
@@ -13,7 +19,7 @@ On a Mac with [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/)
 ./start.command
 ```
 
-Setup downloads Python dependencies, about 4 GB of [MMS speech weights](https://huggingface.co/facebook/mms-1b-all) including the cfm adapter, and the llama3.2 Ollama model if missing. MMS uses CC BY-NC 4.0. Check license suitability before use. Use Control-C in the server terminal to stop.
+Setup downloads Python dependencies, about 6.5 GB of Omnilingual speech weights, about 4 GB of [MMS speech weights](https://huggingface.co/facebook/mms-1b-all) including the cfm adapter, and the llama3.2 Ollama model if missing. MMS uses CC BY-NC 4.0. Check license suitability before use. Use Control-C in the server terminal to stop.
 
 ## Translation providers
 
@@ -44,4 +50,4 @@ The main page uses the default mono device. Automatic publication and hardware c
 
 The app keeps audio in memory and does not save recordings or transcripts to disk. The operator fields and latest caption can remain in memory after screen expiry. Clear the screen, close the tabs and stop the service after a rehearsal. Use a trusted computer. All windows share one local output, polled every 120 ms. There is no operator login.
 
-Run `.venv/bin/python -m unittest -v` for API tests and `node test_continuous.cjs` for accelerated audio segmentation tests. With Playwright installed and port 8765 running, use `node test_stream.cjs` to simulate three hours of segment arrivals, delayed responses and an overload burst with mocked endpoints. Use `node test_groups.cjs` to check grouping and recovery. Check the [project plan](docs/plan.md) and [proposed architecture](docs/architecture.md) for the longer-term design.
+Run `.venv/bin/python -m unittest -v` for API tests and `node test_continuous.cjs` for accelerated audio segmentation tests. With Playwright installed and port 8765 running, use `node test_stream.cjs` to simulate three hours of segment arrivals, delayed responses and an overload burst with mocked endpoints. Use `node test_groups.cjs` to check grouping and recovery. With port 8766 running, `node test_compare.cjs /path/to/clip.wav` verifies that both engines receive identical audio and no translation request is made. Use a clip with continuous speech in the first 3.4 seconds. Check the [project plan](docs/plan.md) and [proposed architecture](docs/architecture.md) for the longer-term design.

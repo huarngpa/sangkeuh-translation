@@ -9,6 +9,12 @@
 <main>
 <h1>Falam <span>→</span> English</h1>
 <p id="status" role="status">Press Record once. Keep speaking until you’re done.</p>
+<label class="engine">Speech model
+<select id="engine">
+<option value="omni">Omnilingual · Falam</option>
+<option value="mms">MMS · Falam</option>
+<option value="compare">Compare both · Falam only</option>
+</select></label>
 <div id="wave" aria-hidden="true"></div>
 <button id="record">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>

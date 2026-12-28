@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, ANY
 
 from fastapi.testclient import TestClient
 
@@ -32,9 +32,33 @@ class StudioTests(unittest.TestCase):
         res = client.post("/caption", headers={**headers, "origin": "https://example.org"}, json={"text":"Hi"})
         self.assertEqual(res.status_code, 403)
 
+    def test_comparison_reuses_models_and_releases_unused_engine(self):
+        import speech
+        import sys
+        from unittest.mock import Mock
+        with patch.dict(sys.modules, torch=Mock()), patch.object(speech, "_loaded", {}), \
+                patch.object(speech, "_load", side_effect=lambda name: object()) as loader:
+            primary = speech.load_asr("omni", True)
+            speech.load_asr("mms", True)
+            self.assertEqual(len(speech._loaded), 2)
+            self.assertIs(speech.load_asr("omni"), primary)
+            self.assertEqual(list(speech._loaded), ["omni"])
+            self.assertEqual(loader.call_count, 2)
+
     def test_audio_bounds(self):
         for size in (0, 6401, 320002):
             self.assertEqual(client.post("/speech", headers=headers, content=bytes(size)).status_code, 400)
+
+    def test_select_local_recognizer(self):
+        data = bytes(16000)
+        with patch("app.recognize", return_value="text") as run:
+            client.post("/speech", headers=headers, content=data)
+            run.assert_called_once_with(data, "omni", False, ANY)
+            client.post("/speech", headers={**headers, "X-Recognizer":"mms"}, content=data)
+            run.assert_called_with(data, "mms", False, ANY)
+            result = client.post("/speech", headers={**headers, "X-Recognizer":"remote"}, content=data)
+            self.assertEqual(result.status_code, 400)
+            self.assertEqual(run.call_count, 2)
 
     def test_recognition_stays_private(self):
         client.post("/caption", headers=headers, json={"text":""})
