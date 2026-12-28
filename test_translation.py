@@ -34,10 +34,10 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_openai_reasoning(self):
         adapter = tr.build("openai")
         adapter.post = AsyncMock(return_value={"status": "incomplete"})
-        with patch.dict(os.environ, OPENAI_API_KEY="test"), self.assertRaises(tr.NoTranslation):
+        with patch.dict(os.environ, OPENAI_API_KEY="test", OPENAI_REASONING="low"), self.assertRaises(tr.NoTranslation):
             await tr.translate(adapter, "source")
         payload = adapter.post.await_args.args[1]
-        self.assertEqual(payload["reasoning"]["effort"], "medium")
+        self.assertEqual(payload["reasoning"]["effort"], "low")
         self.assertEqual(payload["max_output_tokens"], 2048)
         self.assertFalse(payload["store"])
 
@@ -93,20 +93,24 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
     def test_bounded_context(self):
         with patch("app.provider", "ollama"), patch("app.translator") as adapter:
             adapter.translate = AsyncMock(return_value="English")
-            body = {"text":"new", "context":["one","two","three"]}
+            body = {"text":"new", "context":["one","two","three","four","five"]}
             response = client.post("/translate", headers=headers, json=body)
             self.assertEqual(response.json(), {"text":"English"})
             self.assertEqual(json.loads(adapter.translate.await_args.args[0]),
                              {"previous_falam":body["context"], "current_falam":"new"})
-            body["context"].append("four")
+            body["following"] = "later"
+            client.post("/translate", headers=headers, json=body)
+            self.assertEqual(json.loads(adapter.translate.await_args.args[0])["following_falam"], "later")
+            adapter.translate.reset_mock()
+            body["context"].append("six")
             self.assertEqual(client.post("/translate", headers=headers, json=body).status_code, 422)
-            adapter.translate.assert_awaited_once()
+            adapter.translate.assert_not_awaited()
 
     def test_remote_contract(self):
         with patch("app.provider", "bedrock"), patch("app.translator") as adapter:
             adapter.translate = AsyncMock(return_value="English")
             info = client.get("/translation-info").json()
-            self.assertEqual(info, {"provider": "bedrock", "remote": True})
+            self.assertEqual(info, {"provider": "bedrock", "remote": True, "context_limit": 5})
             response = client.post("/translate", headers={**headers, "X-Provider": "bedrock"},
                                    json={"text": "source"})
             self.assertEqual(response.json(), {"text": "English"})

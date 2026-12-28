@@ -19,7 +19,7 @@ Setup downloads Python dependencies, about 4 GB of [MMS speech weights](https://
 
 [Switch providers and compare results](docs/translation.md). Ollama runs locally by default. Bedrock, OpenAI and Gemini are opt-in and send Falam text off the computer. All tested models made substantial errors. Keep a fluent reviewer in the loop.
 
-For the OpenAI test, run `./start-openai.command` and open [the separate translator on port 8766](http://127.0.0.1:8766/). It sends transcript text to GPT-5.4 with medium reasoning and incurs API charges. Microphone audio stays on the computer. Port 8765 continues to use the regular configuration.
+For the OpenAI test, run `./start-openai.command` and open [the separate translator on port 8766](http://127.0.0.1:8766/). It sends transcript text to GPT-5.4 with low reasoning by default (set `OPENAI_REASONING=medium` to compare) and incurs API charges. Microphone audio stays on the computer. Port 8765 continues to use the regular configuration.
 
 ## Optional AV studio
 
@@ -32,9 +32,9 @@ For the OpenAI test, run `./start-openai.command` and open [the separate transla
 
 ## Continuous capture and diagnostics
 
-A 16 kHz browser worklet retains a short lead-in and splits speech after 600 ms of quiet. After six seconds it accepts shorter pauses, cutting at eight seconds even during uninterrupted speech. Hard cuts may split words. Background noise may trigger unwanted calls. Recognition is sequential, using Apple MPS where available with CPU fallback. Set `ASR_DEVICE=cpu` to force CPU.
+A 16 kHz browser worklet retains a short lead-in and splits speech after 1.2 seconds of quiet. After eight seconds it accepts 600 ms pauses, cutting at ten seconds even during uninterrupted speech. Hard cuts may split words. Background noise may trigger unwanted calls. Recognition is sequential, using Apple MPS where available with CPU fallback. Set `ASR_DEVICE=cpu` to force CPU.
 
-Each translation gets the latest segment plus up to three preceding Falam lines within the same session. Remote services charge per use and receive that text. Up to three remote translations can run at once. Pending audio and pending text are each bounded at 12 segments. A slow service can cause skipped lines, marked in the transcript. Watch the pending and missed counters. Automatic translation is experimental.
+Falam appears immediately after recognition. Short segments wait up to 1.8 seconds for speech to resume. During continuing speech the app groups them toward four seconds of audio, with a ten-second grouping window and 400-character limit. Stop flushes the last fragment. Each translation gets the current group plus up to five preceding Falam groups. Recognition gaps reset context. If OpenAI cannot translate a group and a nearby next line becomes available, the app can retry once with that line as extra context when the queue has room. This can add a paid request. Successful translations remain in place. Remote services charge per use and receive that text. Up to three remote translations can run at once. Pending audio and pending text are each bounded at 12 segments. A slow service can cause skipped lines, marked in the transcript. Watch the pending and missed counters. Automatic translation is experimental.
 
 The footer shows the first eight characters of the session ID. Look up that ID in `~/.local/state/sangkeuh-translation/openai.jsonl` or `ollama.jsonl`. The local logs contain UTC times, session and segment IDs, microphone peaks, durations, queue counts, device, context count, response codes, lengths and failure categories. Each log rotates at about 1 MB with two backups. No speech, transcript text, provider responses or keys are logged. Browser events are best effort and cannot reach a stopped server.
 
@@ -44,4 +44,4 @@ The main page uses the default mono device. Automatic publication and hardware c
 
 The app keeps audio in memory and does not save recordings or transcripts to disk. The operator fields and latest caption can remain in memory after screen expiry. Clear the screen, close the tabs and stop the service after a rehearsal. Use a trusted computer. All windows share one local output, polled every 120 ms. There is no operator login.
 
-Run `.venv/bin/python -m unittest -v` for API tests and `node test_continuous.cjs` for accelerated audio segmentation tests. With Playwright installed and port 8765 running, use `node test_stream.cjs` to simulate three hours of segment arrivals, delayed responses and an overload burst with mocked endpoints. Check the [project plan](docs/plan.md) and [proposed architecture](docs/architecture.md) for the longer-term design.
+Run `.venv/bin/python -m unittest -v` for API tests and `node test_continuous.cjs` for accelerated audio segmentation tests. With Playwright installed and port 8765 running, use `node test_stream.cjs` to simulate three hours of segment arrivals, delayed responses and an overload burst with mocked endpoints. Use `node test_groups.cjs` to check grouping and recovery. Check the [project plan](docs/plan.md) and [proposed architecture](docs/architecture.md) for the longer-term design.

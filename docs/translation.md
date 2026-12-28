@@ -55,6 +55,13 @@ A separate Kimi check through the app used eight machine transcripts of the [Meg
 | Original API defaults, 512 output tokens | 2/8 | 1.20 |
 | Medium reasoning, 2,048 output tokens | 6/8 | 4.49 |
 
-The original settings passed verses 12 and 13b. Medium reasoning also passed 1, 5, 7 and 13a. It changed the instruction to name the child into a statement of his name in 13c and missed the prohibition on drinking wine and strong drink in 15. The slowest translation took 21.18 seconds. The GPT-5.4 adapter now uses medium reasoning. This small sample of familiar scripture may overstate performance on spontaneous speech.
+The original settings passed verses 12 and 13b. Medium reasoning also passed 1, 5, 7 and 13a. It changed the instruction to name the child into a statement of his name in 13c and missed the prohibition on drinking wine and strong drink in 15. The slowest translation took 21.18 seconds. This was the original medium reasoning configuration. This small sample of familiar scripture may overstate performance on spontaneous speech.
 
 On the eight separate machine transcripts from the Parte recording, medium reasoning returned six drafts and declined two. Some fragments matched names and the introduction of Zechariah, while others changed the meaning. Median translation time alone was 8.50 seconds. The app received only previously generated text for this test. No new audio was recorded. The two sets differ, so their results cannot isolate speech recognition errors.
+
+
+## Continuous mode tuning
+
+The live GPT-5.4 default is now low reasoning. To compare, run `OPENAI_REASONING=medium ./start-openai.command`. The comparison used the same eight Luke excerpts in order with up to three preceding excerpts. Median API time was 1.73 seconds at low effort and 2.49 seconds at medium. Both preserved the main meaning on most examples, though low rendered strong drink as beer in verse 15. These familiar passages are a small smoke test. They cannot establish accuracy for a live event.
+
+Continuous mode uses up to five previous groups, plus an optional following group for a single recovery attempt. Match diagnostics by session and starting segment. A grouped line may cover multiple segments. A translation event with `following: true` is a recovery attempt for that same line. Count the last result per group when evaluating recovery.

@@ -17,7 +17,7 @@ const metrics=await page.evaluate(async()=>{
    const id=Number(opts.headers['X-Segment'])
    if(path==='/speech')return {ok:true,json:()=>({text:'line '+id})}
    const {context,text}=JSON.parse(opts.body)
-   if(context.length>3||context.length && context.at(-1)!=='line '+(id-1))errors++
+   if(context.length>5||context.length && context.at(-1)!=='line '+(id-1))errors++
    maxContext=Math.max(maxContext,context.length)
    if(id%3===1)await wait(1)
    return {ok:true,json:()=>({text:'EN '+text})}
@@ -38,6 +38,6 @@ const metrics=await page.evaluate(async()=>{
  return {ordered,maxContext,errors,normalDrops,drops,queued,rows:articles.length}
 })
 console.log(metrics)
-assert.ok(metrics.ordered && metrics.maxContext===3 && !metrics.errors && !metrics.normalDrops && metrics.drops>0 && metrics.queued===12 && metrics.rows===100)
+assert.ok(metrics.ordered && metrics.maxContext===5 && !metrics.errors && !metrics.normalDrops && metrics.drops>0 && metrics.queued===12 && metrics.rows===100)
 }finally{await browser.close()}
 })()

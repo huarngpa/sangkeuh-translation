@@ -21,7 +21,7 @@ function state(text, label, disabled = false) {
 }
 
 const progress = document.querySelector('#progress')
-const pending = s => s.audio.length + Number(s.recognizing) + s.jobs.length + s.translating
+const pending = s => s.audio.length + Number(s.recognizing) + s.jobs.length + s.translating + Number(!!s.group)
 const elapsed = s => Math.round(performance.now() - s.begin)
 const clock = ms => [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60]
   .map(x=>String(x).padStart(2,'0')).join(':')
@@ -42,7 +42,11 @@ async function send(s, id, path, body) {
     body, signal:AbortSignal.timeout(90000)
   })
   const data = await response.json()
-  if (!response.ok) throw Error(typeof data.detail==='string'?data.detail:'Invalid phrase length.')
+  if (!response.ok) {
+    const error = Error(typeof data.detail==='string'?data.detail:'Invalid phrase length.')
+    error.canRevise = response.status === 422 && typeof data.detail === 'string'
+    throw error
+  }
   return data.text
 }
 
@@ -78,7 +82,7 @@ function row(s) {
     result.append(article)
     if (result.childElementCount > 100) result.firstElementChild.remove()
   })
-  return {source,target,id:s.seq}
+  return {source,target,id:s.seq,stamp,article,at:elapsed(s)}
 }
 
 function missed(s, item, why, event) {
@@ -89,12 +93,25 @@ function missed(s, item, why, event) {
   report(s,event,item.id)
 }
 
+// A failed fragment can be reinterpreted once when the next group arrives.
+// Keep a single previous item. Never retry a provider outage or displace fresh work.
+function revise(s, item) {
+  if (!item.retryable || !item.next || s.jobs.length || s.translating >= 3) return
+  item.retryable = false
+  item.following = item.next
+  item.target.className = 'english pending'
+  item.target.textContent = 'Checking the next line…'
+  s.gaps--
+  s.jobs.push(item)
+  pump(s)
+}
+
 function pump(s) {
   const parallel = s.provider==='ollama'?1:3
   while (s.jobs.length && s.translating < parallel) {
     const item = s.jobs.shift()
     s.translating++
-    send(s,item.id,'/translate',JSON.stringify({text:item.text,context:item.context}))
+    send(s,item.id,'/translate',JSON.stringify({text:item.text,context:item.context,following:item.following}))
       .then(english=>{
         render(()=>{
           item.target.textContent = english
@@ -102,55 +119,115 @@ function pump(s) {
         })
         report(s,'ready',item.id)
       })
-      .catch(err=>missed(s,item,err.message,err.name==='TimeoutError'?'timeout':'request_failed'))
-      .finally(()=>{s.translating--;pump(s);update(s)})
+      .catch(err=>{
+        missed(s,item,err.message,err.name==='TimeoutError'?'timeout':'request_failed')
+        item.retryable = err.canRevise && !item.following && s.provider==='openai' && s.contextLimit===5
+      })
+      .finally(()=>{
+        s.translating--
+        if (item.retryable) revise(s,item)
+        pump(s)
+        update(s)
+      })
   }
 }
 
-// Serialize recognition so the previous three source lines are always in speech order.
-// English can arrive out of order. Each job owns its original row.
+// Keep recognition independent of translation. Wait briefly on short fragments,
+// extending the wait only if another utterance is already being captured.
+function flush(s) {
+  const item = s.group
+  if (!item) return
+  clearTimeout(s.flushTimer)
+  s.group = null
+  item.context = s.history
+  s.history = [...s.history,item.text].slice(-(s.contextLimit || 5))
+  item.target.textContent = 'Translating…'
+  if (s.jobs.length >= 12) missed(s,s.jobs.shift(),'Translation backlog. Skipped.','translation_drop')
+  s.jobs.push(item)
+  pump(s)
+  if (s.previous && item.at - s.previous.endAt < 15000) {
+    s.previous.next = item.text
+    revise(s,s.previous)
+  }
+  s.previous = item
+  update(s)
+}
+
+function addText(s, item) {
+  const group = s.group
+  if (group && (item.at-group.endAt-item.ms > 3500 ||
+      group.ms+item.ms > 10000 || group.text.length+item.text.length+1 > 400)) flush(s)
+  if (s.group) {
+    group.text += ' '+item.text
+    group.ms += item.ms
+    group.endAt = item.at
+    group.stamp.textContent = clock(group.at)+' · '+group.id+'–'+item.id
+    item.article.remove()
+  } else {
+    item.endAt = item.at
+    s.group = item
+  }
+  const line = s.group
+  line.source.textContent = line.text
+  line.target.textContent = 'Listening for the rest…'
+  clearTimeout(s.flushTimer)
+  if (line.ms >= 4000 || (s.closed && !s.audio.length)) return flush(s)
+  const deadline = line.at + 10000
+  function checkPause() {
+    const remaining = deadline-elapsed(s)
+    if (remaining > 0 && (s.speaking || s.recognizing || s.audio.length)) {
+      s.flushTimer = setTimeout(checkPause,Math.min(remaining,250))
+    } else flush(s)
+  }
+  s.flushTimer = setTimeout(checkPause,Math.max(0,Math.min(1800,deadline-elapsed(s))))
+}
+
+function breakContext(s) {
+  flush(s)
+  s.history = []
+  s.previous = null
+}
+
 async function recognize(s) {
   if (s.recognizing) return
   s.recognizing = true
   while (s.audio.length) {
     const item = s.audio.shift()
-    if (item.id !== s.last+1) s.history = []
+    if (item.id !== s.last+1) breakContext(s)
     try {
       item.text = await send(s,item.id,'/speech',item.audio)
       delete item.audio
       if (!item.text) {
+        breakContext(s)
         missed(s,item,'No words recognized.','no_words')
         continue
       }
-      render(()=>{
-        item.source.textContent = item.text
-        item.target.textContent = 'Translating…'
-      })
-      item.context = s.history
-      s.history = [...s.history,item.text].slice(-3)
+      render(()=>addText(s,item))
       s.last = item.id
-      if (s.jobs.length >= 12) missed(s,s.jobs.shift(),'Translation backlog. Skipped.','translation_drop')
-      s.jobs.push(item)
-      pump(s)
     } catch (err) {
+      breakContext(s)
       missed(s,item,err.message,err.name==='TimeoutError'?'timeout':'request_failed')
     }
   }
   s.recognizing = false
+  if (s.closed) flush(s)
   update(s)
 }
 
 function receive(s, data) {
   if (active !== s || s.closed) return
   if (data.event==='stopped') return release(s)
+  if (data.event==='onset') {s.speaking = true; return}
   if (data.event==='level') {
     s.peak = Math.max(s.peak,data.peak)
     wave(Math.min(1,data.peak*5))
     return
   }
+  s.speaking = false
   s.seq++
   const item = row(s)
   item.audio = data.audio
+  item.ms = data.audio.length/16
   if (s.audio.length >= 12) missed(s,s.audio.shift(),'Recognition backlog. Skipped.','audio_drop')
   s.audio.push(item)
   report(s,data.event,item.id,data.audio.length)
@@ -162,6 +239,7 @@ function receive(s, data) {
 function release(s) {
   if (s.closed) return
   s.closed = true
+  if (!s.recognizing) flush(s)
   s.duration = elapsed(s)
   clearTimeout(s.timer)
   clearInterval(s.tick)
@@ -200,7 +278,7 @@ async function keepAwake(s) {
 async function start() {
   if (displayedProvider==='unavailable') return state('Check the server connection and reload.','Retry')
   const s = active = {trace:crypto.randomUUID().replaceAll('-','').slice(0,16),
-    provider:displayedProvider, begin:performance.now(), seq:0, peak:0, last:0, history:[],
+    provider:displayedProvider, contextLimit:providerContext, begin:performance.now(), seq:0, peak:0, last:0, history:[],
     jobs:[], audio:[], recognizing:false, translating:0, gaps:0}
   result.replaceChildren()
   result.hidden = true
@@ -244,6 +322,8 @@ document.addEventListener('visibilitychange',()=>{if(active && !document.hidden)
 window.addEventListener('pagehide',()=>{
   if (active) {
     report(active,'cancelled')
+    clearTimeout(active.flushTimer)
+    active.group = null
     active.audio.length = active.jobs.length = 0
     release(active)
   }

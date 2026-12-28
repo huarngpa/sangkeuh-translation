@@ -159,24 +159,26 @@ translator = translation.build(provider, os.getenv("TRANSLATION_MODEL"))
 
 @app.get("/translation-info")
 def translation_info():
-    return {"provider": provider, "remote": provider != "ollama"}
+    return {"provider": provider, "remote": provider != "ollama", "context_limit": 5}
 
 
 class TranslationLine(BaseModel):
     text: str = Field(max_length=400)
-    context: list[Annotated[str, Field(max_length=400)]] = Field(default_factory=list, max_length=3)
+    context: list[Annotated[str, Field(max_length=400)]] = Field(default_factory=list, max_length=5)
+    following: str = Field(default="", max_length=400)
 
 
 @app.post("/translate")
 async def translate(line: TranslationLine, request: Request):
     metrics = request.state.metrics
     metrics["context_lines"] = len(line.context)
+    metrics["following"] = bool(line.following)
     metrics["input_chars"] = len(line.text)
     if request.headers.get("x-provider", "ollama") != provider:
         metrics["reason"] = "provider_changed"
         raise HTTPException(409, "Translation provider changed. Reload before retrying.")
     try:
-        text = await translation.translate(translator, line.text, line.context)
+        text = await translation.translate(translator, line.text, line.context, line.following)
         metrics["output_chars"] = len(text)
         return {"text": text}
     except translation.NoTranslation as exc:

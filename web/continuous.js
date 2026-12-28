@@ -3,7 +3,7 @@
 class ContinuousRecorder extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.audio = new Int16Array(128000)
+    this.audio = new Int16Array(160000)
     this.count = this.voiced = this.last = this.peak = this.frames = 0
     this.stopped = false
     this.port.onmessage = () => {
@@ -38,7 +38,10 @@ class ContinuousRecorder extends AudioWorkletProcessor {
     if (Math.sqrt(power/frame.length) > .009) {
       this.last = this.count
       this.voiced += frame.length
-      if (this.voiced >= 1536) this.started = true
+      if (!this.started && this.voiced >= 1536) {
+        this.started = true
+        this.port.postMessage({event:'onset'})
+      }
     } else if (!this.started) {
       this.voiced = Math.max(0, this.voiced-frame.length)
     }
@@ -49,7 +52,7 @@ class ContinuousRecorder extends AudioWorkletProcessor {
     }
     if (this.started) {
       const quiet = this.count - this.last
-      if (quiet >= 9600 || (this.count >= 96000 && quiet >= 5600)) this.emit('pause')
+      if (quiet >= 19200 || (this.count >= 128000 && quiet >= 9600)) this.emit('pause')
       else if (this.count >= this.audio.length) this.emit('limit')
     }
     return true
