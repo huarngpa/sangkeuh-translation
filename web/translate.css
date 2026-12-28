@@ -15,10 +15,19 @@ button:hover{filter:brightness(1.07)}
 button:disabled{opacity:.65;cursor:progress}
 .listening button svg{background:currentColor;width:16px;height:16px;border-radius:3px}
 .listening button svg *{display:none}
-section{text-align:left;border-radius:22px;background:#1d2425;padding:26px 30px;margin-top:36px;overflow-wrap:anywhere}
-section div{font-size:12px;text-transform:uppercase;letter-spacing:.12em;font-weight:600}
-section p{margin:6px 0 0}
-#english{font-size:clamp(24px,4vw,32px);font-weight:550;line-height:1.3}
-#original{margin-top:22px;color:#acbab7}
-#falam{color:#cad4d1;font-size:18px}
-footer{padding:20px;text-align:center;font-size:13px;color:#92a39f}
+#progress{font-size:14px;color:#bcc9c5;margin-top:12px;font-variant-numeric:tabular-nums}
+section{text-align:left;background:#192021;border-radius:20px;margin-top:20px;overflow-wrap:anywhere;max-height:54svh;overflow-y:auto;scrollbar-color:#526962 transparent}
+article{padding:18px 24px;border-bottom:1px solid #303b3b}
+article p{margin:0}
+article small{color:#90a7a2;font-variant-numeric:tabular-nums}
+.falam{font-size:18px;color:#c5d6d1;margin:5px 0}
+.english{font-size:clamp(21px,3vw,29px);line-height:1.3;font-weight:550;color:var(--mint)}
+.pending,.error{font-size:15px;font-weight:400;color:#a8b7b4}
+.error{color:#ffc996}
+body.session main{width:min(94%,840px);padding:4px 0;margin:0 auto}
+.session header{padding:10px 4vw}
+.session h1{font-size:26px}
+.session #wave{height:36px;transform:scale(.52)}
+.session #status{margin:4px 0;font-size:15px}
+.session button{padding:10px 22px;min-width:150px;font-size:17px}
+footer{padding:16px;text-align:center;font-size:13px;color:#92a39f}

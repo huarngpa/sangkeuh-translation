@@ -8,20 +8,16 @@
 <header><svg width="30" height="30" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M4 14v6m6-12v18m7-22v26m7-21v16m6-11v6"/></svg>Sangkeuh</header>
 <main>
 <h1>Falam <span>→</span> English</h1>
-<p id="status" role="status">Record a short phrase. Pause to translate.</p>
+<p id="status" role="status">Press Record once. Keep speaking until you’re done.</p>
 <div id="wave" aria-hidden="true"></div>
 <button id="record">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
 <span>Record</span>
 </button>
-<section hidden aria-live="polite">
-<div>English</div>
-<p id="english"></p>
-<div id="original">Falam</div>
-<p id="falam"></p>
-</section>
+<div id="progress"></div>
+<section id="lines" hidden aria-label="Live transcript" aria-live="polite"></section>
 </main>
-<footer><span id="provider">Checking translation provider…</span></footer>
+<footer><span id="provider">Checking translation provider…</span><span id="trace"></span></footer>
 <script src="/web/provider.js"></script>
 <script src="/web/translate.js"></script>
 </body>

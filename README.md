@@ -1,8 +1,8 @@
 # Sangkeuh Translation
 
-Open [Falam → English](http://127.0.0.1:8765/) and click **Record**. Allow microphone access the first time. Speak a short Falam phrase into the default microphone and pause. English appears automatically with the recognized Falam underneath. The first translation may take a minute.
+Open [Falam → English](http://127.0.0.1:8765/) or the [OpenAI version](http://127.0.0.1:8766/) and press **Record** once. Allow access to your default microphone. Each Falam line appears as it is recognized and English fills in underneath. Press **Stop** to release the mic and finish pending lines. A new recording clears the previous session.
 
-Recording ends after about a second of quiet or ten seconds total. Click **Stop** to finish earlier. Background noise may prevent silence detection. Results are experimental and stay on the translation page.
+Keep the browser open and the computer awake. The page requests a screen wake lock where supported. The transcript follows new lines unless you scroll up. The last 100 lines stay in the browser. This is a rolling display and does not save a recording or full transcript. The AV studio remains separate and requires manual publication.
 
 ## Run locally
 
@@ -30,10 +30,18 @@ For the OpenAI test, run `./start-openai.command` and open [the separate transla
 5. Choose **Record phrase**, speak Falam for a few seconds and choose **Stop & transcribe**. Recording stops at 10 seconds. The first request loads the model and can be slow. Correct the transcript if necessary, then click **Draft English** to regenerate. Editing Falam clears the previous English draft.
 6. Have a fluent speaker check the English and edit it before **Send live**. Models can confidently invent translations. Type English manually if needed. Test silence, names, numbers and negation before considering live use.
 
+## Continuous capture and diagnostics
+
+A 16 kHz browser worklet retains a short lead-in and splits speech after 600 ms of quiet. After six seconds it accepts shorter pauses, cutting at eight seconds even during uninterrupted speech. Hard cuts may split words. Background noise may trigger unwanted calls. Recognition is sequential, using Apple MPS where available with CPU fallback. Set `ASR_DEVICE=cpu` to force CPU.
+
+Each translation gets the latest segment plus up to three preceding Falam lines within the same session. Remote services charge per use and receive that text. Up to three remote translations can run at once. Pending audio and pending text are each bounded at 12 segments. A slow service can cause skipped lines, marked in the transcript. Watch the pending and missed counters. Automatic translation is experimental.
+
+The footer shows the first eight characters of the session ID. Look up that ID in `~/.local/state/sangkeuh-translation/openai.jsonl` or `ollama.jsonl`. The local logs contain UTC times, session and segment IDs, microphone peaks, durations, queue counts, device, context count, response codes, lengths and failure categories. Each log rotates at about 1 MB with two backups. No speech, transcript text, provider responses or keys are logged. Browser events are best effort and cannot reach a stopped server.
+
 ## Prototype limits
 
-This version uses browser mono capture, 16 kHz PCM, local CPU recognition and a configurable translation provider. It handles one phrase at a time. Continuous listening, automatic publication and hardware channel selection are future work. Language accuracy and venue latency are unverified.
+The main page uses the default mono device. Automatic publication and hardware channel selection are future work. Language accuracy and venue latency are unverified.
 
 The app keeps audio in memory and does not save recordings or transcripts to disk. The operator fields and latest caption can remain in memory after screen expiry. Clear the screen, close the tabs and stop the service after a rehearsal. Use a trusted computer. All windows share one local output, polled every 120 ms. There is no operator login.
 
-Run `.venv/bin/python -m unittest -v` for API tests. Check the [project plan](docs/plan.md) and [proposed architecture](docs/architecture.md) for the longer-term design.
+Run `.venv/bin/python -m unittest -v` for API tests and `node test_continuous.cjs` for accelerated audio segmentation tests. With Playwright installed and port 8765 running, use `node test_stream.cjs` to simulate three hours of segment arrivals, delayed responses and an overload burst with mocked endpoints. Check the [project plan](docs/plan.md) and [proposed architecture](docs/architecture.md) for the longer-term design.

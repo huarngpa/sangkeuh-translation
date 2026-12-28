@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 import tempfile
@@ -11,6 +12,11 @@ from test_app import client, headers
 
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        prevent_writes = patch("diagnostics.event")
+        prevent_writes.start()
+        self.addCleanup(prevent_writes.stop)
+
     async def test_contract(self):
         cases = [
             ("openai", {"status": "completed", "output": [{"type": "reasoning"},
@@ -66,7 +72,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             post.assert_not_called()
 
     async def test_reject_unusable(self):
-        for draft in ["", "UNKNOWN", "source", "I don't know.", "a"*181]:
+        for draft in ["", "UNKNOWN", "source", "I don't know.", "a"*401]:
             with self.assertRaises(tr.NoTranslation):
                 await tr.translate(Mock(translate=AsyncMock(return_value=draft)), "source")
 
@@ -82,6 +88,18 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             response = client.post("/translate", headers=headers, json={"text": "source"})
             self.assertEqual(response.status_code, 503)
             self.assertNotIn("sensitive", response.text)
+            adapter.translate.assert_awaited_once()
+
+    def test_bounded_context(self):
+        with patch("app.provider", "ollama"), patch("app.translator") as adapter:
+            adapter.translate = AsyncMock(return_value="English")
+            body = {"text":"new", "context":["one","two","three"]}
+            response = client.post("/translate", headers=headers, json=body)
+            self.assertEqual(response.json(), {"text":"English"})
+            self.assertEqual(json.loads(adapter.translate.await_args.args[0]),
+                             {"previous_falam":body["context"], "current_falam":"new"})
+            body["context"].append("four")
+            self.assertEqual(client.post("/translate", headers=headers, json=body).status_code, 422)
             adapter.translate.assert_awaited_once()
 
     def test_remote_contract(self):

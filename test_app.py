@@ -10,6 +10,11 @@ headers = {"origin": "http://testserver", "x-studio": "1"}
 
 
 class StudioTests(unittest.TestCase):
+    def setUp(self):
+        prevent_writes = patch("diagnostics.event")
+        prevent_writes.start()
+        self.addCleanup(prevent_writes.stop)
+
     def test_publish_clear_expire(self):
         with patch("app.monotonic", return_value=10) as clock:
             def send(text):

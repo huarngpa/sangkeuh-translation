@@ -20,109 +20,231 @@ function state(text, label, disabled = false) {
   button.disabled = disabled
 }
 
-async function send(path, body) {
+const progress = document.querySelector('#progress')
+const pending = s => s.audio.length + Number(s.recognizing) + s.jobs.length + s.translating
+const elapsed = s => Math.round(performance.now() - s.begin)
+const clock = ms => [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60]
+  .map(x=>String(x).padStart(2,'0')).join(':')
+
+function report(s, event, segment = s.seq, samples = 0) {
+  fetch('/diagnostics', {
+    method:'POST', keepalive:true,
+    headers:{'X-Studio':'1','X-Trace':s.trace,'Content-Type':'application/json'},
+    body:JSON.stringify({event, segment, pending:pending(s), elapsed_ms:elapsed(s),
+      captured_ms:Math.round(samples/16), peak_db:Math.round(20*Math.log10(Math.min(1,Math.max(.00001,s.peak))))})
+  }).catch(()=>{})
+}
+
+async function send(s, id, path, body) {
   const response = await fetch(path, {
-    method: 'POST',
-    headers: {'X-Studio':'1','X-Provider':displayedProvider, 'Content-Type':path === '/speech' ? 'application/octet-stream' : 'application/json'},
-    body, signal: AbortSignal.timeout(90000)
+    method:'POST', headers:{'X-Studio':'1','X-Trace':s.trace,'X-Segment':String(id),
+      'X-Provider':s.provider,'Content-Type':path==='/speech'?'application/octet-stream':'application/json'},
+    body, signal:AbortSignal.timeout(90000)
   })
   const data = await response.json()
-  if (response.status === 422) throw Error('Couldn’t translate that. Try a shorter phrase.')
-  if (!response.ok) throw Error(data.detail)
+  if (!response.ok) throw Error(typeof data.detail==='string'?data.detail:'Invalid phrase length.')
   return data.text
 }
 
-function release(session) {
-  clearTimeout(session.timer)
-  if (session.node) session.node.port.onmessage = null
-  session.stream?.getTracks().forEach(track => track.stop())
-  session.context?.close()
-  active = null
-  document.body.classList.remove('listening')
-  wave()
+function update(s) {
+  if (active !== s) return
+  const count = pending(s)
+  progress.textContent = clock(s.duration ?? elapsed(s)) + ' · ' + s.seq + ' segments · ' + count +
+    ' pending' + (s.gaps?' · '+s.gaps+' missed':'')
+  if (s.closed && !count) {
+    active = null
+    state(s.failure || (s.seq?'Session complete':'No speech detected.'), 'Record again')
+  }
 }
 
-async function finish(session, error) {
-  if (active !== session) return
-  release(session)
-  if (error || !session.started) {
-    state(error || 'No speech detected. Try speaking closer to the microphone.', 'Try again')
+function render(change) {
+  const follow = result.scrollHeight - result.scrollTop - result.clientHeight < 60
+  change()
+  if (follow) result.scrollTop = result.scrollHeight
+}
+
+function row(s) {
+  const article = document.createElement('article')
+  const stamp = document.createElement('small')
+  stamp.textContent = clock(elapsed(s))+' · '+s.seq
+  const source = document.createElement('p')
+  const target = document.createElement('p')
+  source.className = 'falam'
+  target.className = 'english pending'
+  source.textContent = 'Recognizing Falam…'
+  article.append(stamp, source, target)
+  render(()=>{
+    result.hidden = false
+    result.append(article)
+    if (result.childElementCount > 100) result.firstElementChild.remove()
+  })
+  return {source,target,id:s.seq}
+}
+
+function missed(s, item, why, event) {
+  s.gaps++
+  if (!item.text) item.source.textContent = 'Speech unavailable'
+  item.target.textContent = why
+  item.target.className = 'english error'
+  report(s,event,item.id)
+}
+
+function pump(s) {
+  const parallel = s.provider==='ollama'?1:3
+  while (s.jobs.length && s.translating < parallel) {
+    const item = s.jobs.shift()
+    s.translating++
+    send(s,item.id,'/translate',JSON.stringify({text:item.text,context:item.context}))
+      .then(english=>{
+        render(()=>{
+          item.target.textContent = english
+          item.target.className = 'english'
+        })
+        report(s,'ready',item.id)
+      })
+      .catch(err=>missed(s,item,err.message,err.name==='TimeoutError'?'timeout':'request_failed'))
+      .finally(()=>{s.translating--;pump(s);update(s)})
+  }
+}
+
+// Serialize recognition so the previous three source lines are always in speech order.
+// English can arrive out of order. Each job owns its original row.
+async function recognize(s) {
+  if (s.recognizing) return
+  s.recognizing = true
+  while (s.audio.length) {
+    const item = s.audio.shift()
+    if (item.id !== s.last+1) s.history = []
+    try {
+      item.text = await send(s,item.id,'/speech',item.audio)
+      delete item.audio
+      if (!item.text) {
+        missed(s,item,'No words recognized.','no_words')
+        continue
+      }
+      render(()=>{
+        item.source.textContent = item.text
+        item.target.textContent = 'Translating…'
+      })
+      item.context = s.history
+      s.history = [...s.history,item.text].slice(-3)
+      s.last = item.id
+      if (s.jobs.length >= 12) missed(s,s.jobs.shift(),'Translation backlog. Skipped.','translation_drop')
+      s.jobs.push(item)
+      pump(s)
+    } catch (err) {
+      missed(s,item,err.message,err.name==='TimeoutError'?'timeout':'request_failed')
+    }
+  }
+  s.recognizing = false
+  update(s)
+}
+
+function receive(s, data) {
+  if (active !== s || s.closed) return
+  if (data.event==='stopped') return release(s)
+  if (data.event==='level') {
+    s.peak = Math.max(s.peak,data.peak)
+    wave(Math.min(1,data.peak*5))
     return
   }
-  state('Recognizing Falam…', 'Working…', true)
-  try {
-    const end = Math.min(session.count, session.lastVoice + 3200)
-    const falam = await send('/speech', session.audio.slice(0, end))
-    if (!falam) throw Error('No words recognized. Try speaking a little more clearly.')
-    state('Translating to English…', 'Working…', true)
-    const english = await send('/translate', JSON.stringify({text:falam}))
-    document.querySelector('#english').textContent = english
-    document.querySelector('#falam').textContent = falam
-    result.hidden = false
-    state('Translation ready', 'Record again')
-  } catch (err) {
-    state(err.name === 'TimeoutError' ? 'Translation timed out. Please retry.' : err.message, 'Try again')
-  }
+  s.seq++
+  const item = row(s)
+  item.audio = data.audio
+  if (s.audio.length >= 12) missed(s,s.audio.shift(),'Recognition backlog. Skipped.','audio_drop')
+  s.audio.push(item)
+  report(s,data.event,item.id,data.audio.length)
+  s.peak = 0
+  recognize(s)
+  update(s)
 }
 
-// Recorder sends 16 kHz mono frames and separate peak readings.
-function capture(session, frame) {
-  if (session !== active || typeof frame === 'number') return
-  let energy = 0
-  for (const sample of frame) {
-    if (session.count === session.audio.length) break
-    session.audio[session.count++] = Math.round(Math.max(-1, Math.min(1, sample)) * 32767)
-    energy += sample * sample
-  }
-  const rms = Math.sqrt(energy / frame.length)
-  if (session.count % 1024 === 0) wave(Math.min(1, rms * 18))
-  if (rms > 0.009) {
-    session.voiced += frame.length
-    session.lastVoice = session.count
-    if (!session.started && session.voiced >= 1600) {
-      session.started = true
-      message.textContent = 'Listening… Pause when you’re done.'
-    }
-  } else if (!session.started) {
-    session.voiced = Math.max(0, session.voiced - frame.length)
-  }
-  // Allow a brief pause within the phrase and trim trailing silence.
-  if (session.count >= session.audio.length ||
-      (session.started && session.count - session.lastVoice >= 16000)) finish(session)
+function release(s) {
+  if (s.closed) return
+  s.closed = true
+  s.duration = elapsed(s)
+  clearTimeout(s.timer)
+  clearInterval(s.tick)
+  if (s.node) s.node.port.onmessage = null
+  s.stream?.getTracks().forEach(track=>track.stop())
+  s.ctx?.close()
+  s.wake?.release().catch(()=>{})
+  document.body.classList.remove('listening')
+  wave()
+  report(s,'stopped')
+  state('Microphone off. Finishing pending lines…','Finishing…',true)
+  update(s)
+}
+
+function stop(s, reason='manual', error='') {
+  if (s.stopping || s.closed) return
+  s.stopping = true
+  s.failure = error
+  if (reason !== 'manual') report(s,reason)
+  clearTimeout(s.timer)
+  if (!s.node || s.ctx.state!=='running') return release(s)
+  button.disabled = true
+  s.node.port.postMessage('flush')
+  s.timer = setTimeout(()=>release(s),1000)
+}
+
+async function keepAwake(s) {
+  if (!navigator.wakeLock || document.hidden || s.closed) return
+  try {
+    const lock = await navigator.wakeLock.request('screen')
+    if (s.closed) await lock.release()
+    else s.wake = lock
+  } catch { /* Wake lock is optional. */ }
 }
 
 async function start() {
+  if (displayedProvider==='unavailable') return state('Check the server connection and reload.','Retry')
+  const s = active = {trace:crypto.randomUUID().replaceAll('-','').slice(0,16),
+    provider:displayedProvider, begin:performance.now(), seq:0, peak:0, last:0, history:[],
+    jobs:[], audio:[], recognizing:false, translating:0, gaps:0}
+  result.replaceChildren()
   result.hidden = true
-  const session = active = {audio:new Int16Array(160000), count:0, voiced:0, lastVoice:0}
-  state('Allow microphone access if prompted.', 'Starting…', true)
-  session.timer = setTimeout(() => finish(session, 'Microphone setup timed out. Check browser permissions.'), 30000)
+  document.querySelector('#trace').textContent = ' · Session '+s.trace.slice(0,8)
+  report(s,'start')
+  state('Allow microphone access if prompted.','Starting…',true)
+  s.timer = setTimeout(()=>stop(s,'mic_timeout','Microphone setup timed out.'),30000)
   try {
-    session.context = new AudioContext({sampleRate:16000})
-    await session.context.resume()
-    await session.context.audioWorklet.addModule('/web/recorder.js')
-    if (session !== active) return
+    s.ctx = new AudioContext({sampleRate:16000})
+    await s.ctx.resume()
+    await s.ctx.audioWorklet.addModule('/web/continuous.js')
+    if (s.closed) return
     const stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1}})
-    if (session !== active) return stream.getTracks().forEach(track => track.stop())
-    session.stream = stream
-    stream.getAudioTracks()[0].onended = () => finish(session, 'Microphone disconnected. Please reconnect it.')
-    session.node = new AudioWorkletNode(session.context, 'recorder')
-    session.node.port.onmessage = ({data}) => capture(session, data)
-    session.context.createMediaStreamSource(stream).connect(session.node).connect(session.context.destination)
-    session.node.port.postMessage(true)
-    clearTimeout(session.timer)
-    session.timer = setTimeout(() => finish(session), 10000)
-    document.body.classList.add('listening')
-    state('Listening… Speak a short phrase in Falam.', 'Stop')
+    if (s.closed) return stream.getTracks().forEach(track=>track.stop())
+    s.stream = stream
+    stream.getAudioTracks()[0].onended = ()=>stop(s,'disconnected','Microphone disconnected.')
+    s.node = new AudioWorkletNode(s.ctx,'continuous')
+    s.node.port.onmessage = ({data})=>receive(s,data)
+    s.node.onprocessorerror = ()=>stop(s,'mic_error','Audio processing stopped.')
+    s.ctx.createMediaStreamSource(stream).connect(s.node).connect(s.ctx.destination)
+    clearTimeout(s.timer)
+    document.body.classList.add('listening','session')
+    report(s,'listening')
+    state('Listening continuously · Falam above English','Stop')
+    update(s)
+    keepAwake(s)
+    let ticks = 0
+    s.tick = setInterval(()=>{
+      update(s)
+      if (++ticks%30===0) report(s,'heartbeat')
+      if (s.ctx.state!=='running') stop(s,'suspended','Audio was interrupted. Please restart.')
+    },1000)
   } catch (err) {
-    finish(session, err.name === 'NotAllowedError' ? 'Allow microphone access in your browser, then retry.' :
-      'Couldn’t start the microphone. Check your input device and try Chrome.')
+    if (err.name==='NotAllowedError') stop(s,'permission_denied','Allow microphone access in your browser, then retry.')
+    else stop(s,'mic_error','Couldn’t start the microphone. Check your device and try Chrome.')
   }
 }
 
-button.onclick = () => active ? finish(active) : start()
-window.addEventListener('pagehide', () => {
+button.onclick = ()=>active?stop(active):start()
+document.addEventListener('visibilitychange',()=>{if(active && !document.hidden)keepAwake(active)})
+window.addEventListener('pagehide',()=>{
   if (active) {
+    report(active,'cancelled')
+    active.audio.length = active.jobs.length = 0
     release(active)
-    state('Record a short phrase. Pause to translate.', 'Record')
   }
 })
