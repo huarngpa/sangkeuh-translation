@@ -78,10 +78,14 @@ class Ollama(HTTPTranslator):
 
 class OpenAI(HTTPTranslator):
     async def translate(self, text):
-        data = await self.post("https://api.openai.com/v1/responses", {
+        payload = {
             "model": self.model, "store": False, "instructions": INSTRUCTION,
             "input": text, "max_output_tokens": 512,
-        }, {"Authorization": "Bearer " + key("OPENAI_API_KEY")})
+        }
+        if self.model == "gpt-5.4":
+            payload.update(reasoning={"effort": "medium"}, max_output_tokens=2048)
+        data = await self.post("https://api.openai.com/v1/responses", payload,
+                               {"Authorization": "Bearer " + key("OPENAI_API_KEY")})
         if data["status"] != "completed":
             raise NoTranslation("Incomplete translation.")
         return "".join(part["text"] for item in data["output"] if item["type"] == "message"

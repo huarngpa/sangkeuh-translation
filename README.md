@@ -19,6 +19,8 @@ Setup downloads Python dependencies, about 4 GB of [MMS speech weights](https://
 
 [Switch providers and compare results](docs/translation.md). Ollama runs locally by default. Bedrock, OpenAI and Gemini are opt-in and send Falam text off the computer. All tested models made substantial errors. Keep a fluent reviewer in the loop.
 
+For the OpenAI test, run `./start-openai.command` and open [the separate translator on port 8766](http://127.0.0.1:8766/). It sends transcript text to GPT-5.4 with medium reasoning and incurs API charges. Microphone audio stays on the computer. Port 8765 continues to use the regular configuration.
+
 ## Optional AV studio
 
 1. In Chrome, open the [operator studio](http://127.0.0.1:8765/web/studio.html). Choose **Open display** and move that window to an extended monitor. Enter fullscreen. The display starts black.

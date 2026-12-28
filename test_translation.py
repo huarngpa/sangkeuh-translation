@@ -25,6 +25,16 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
                 adapter.post = AsyncMock(return_value=response)
                 self.assertEqual(await tr.translate(adapter, "source"), "Hello")
 
+    async def test_openai_reasoning(self):
+        adapter = tr.build("openai")
+        adapter.post = AsyncMock(return_value={"status": "incomplete"})
+        with patch.dict(os.environ, OPENAI_API_KEY="test"), self.assertRaises(tr.NoTranslation):
+            await tr.translate(adapter, "source")
+        payload = adapter.post.await_args.args[1]
+        self.assertEqual(payload["reasoning"]["effort"], "medium")
+        self.assertEqual(payload["max_output_tokens"], 2048)
+        self.assertFalse(payload["store"])
+
     async def test_bedrock(self):
         adapter = tr.build("bedrock", "example")
         runtime = Mock()

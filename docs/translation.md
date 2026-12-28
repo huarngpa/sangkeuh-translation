@@ -43,6 +43,18 @@ Eight separate fragments from Luke 1 verses 1, 5, 7, 12, 13 (three fragments) an
 | Bedrock moonshotai.kimi-k2.5 | 3/8 | 0.51 |
 | Bedrock mistral.mistral-large-3-675b-instruct | 0/8 | 0.37 |
 
-DeepSeek passed 1, 12 and 13b. Kimi passed 12, 13a and 13b. Both missed the elderly couple's circumstances in verse 7. Direct OpenAI and Gemini adapters were tested with simulated responses only. The Bedrock GPT-OSS result says nothing about direct GPT-5.4 performance.
+DeepSeek passed 1, 12 and 13b. Kimi passed 12, 13a and 13b. Both missed the elderly couple's circumstances in verse 7. Gemini was tested with simulated responses only. The direct OpenAI follow-up used the same eight texts and translation instructions.
 
 A separate Kimi check through the app used eight machine transcripts of the [MegaVoice Luke sample in the Parte variety](https://megavoice.com/media-cloud/m037894-luke-cfm-falam-chin-audio-bible/). Four returned no translation. Only the pair of names clearly matched. These are different excerpts and a different variety from the clean-text test. There is no verbatim reference for scoring recognition. Obtain matched audio, verbatim Falam and English meaning from fluent speakers before judging recognition or choosing an automatic caption provider.
+
+
+## Direct OpenAI follow-up
+
+| GPT-5.4 settings | Main meaning preserved | Median seconds |
+| --- | --- | --- |
+| Original API defaults, 512 output tokens | 2/8 | 1.20 |
+| Medium reasoning, 2,048 output tokens | 6/8 | 4.49 |
+
+The original settings passed verses 12 and 13b. Medium reasoning also passed 1, 5, 7 and 13a. It changed the instruction to name the child into a statement of his name in 13c and missed the prohibition on drinking wine and strong drink in 15. The slowest translation took 21.18 seconds. The GPT-5.4 adapter now uses medium reasoning. This small sample of familiar scripture may overstate performance on spontaneous speech.
+
+On the eight separate machine transcripts from the Parte recording, medium reasoning returned six drafts and declined two. Some fragments matched names and the introduction of Zechariah, while others changed the meaning. Median translation time alone was 8.50 seconds. The app received only previously generated text for this test. No new audio was recorded. The two sets differ, so their results cannot isolate speech recognition errors.
