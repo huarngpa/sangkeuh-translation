@@ -1,5 +1,7 @@
 import os
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
@@ -35,6 +37,18 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(tr.NoTranslation):
             await tr.translate(adapter, "source")
 
+    def test_private_key_file(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, OPENAI_API_KEY=""):
+            path = Path(folder) / "key"
+            path.write_text("test-value\n")
+            with patch.object(tr, "OPENAI_KEY_FILE", path):
+                path.chmod(0o600)
+                self.assertEqual(tr.key("OPENAI_API_KEY"), "test-value")
+                path.chmod(0o644)
+                with self.assertRaises(tr.TranslationError):
+                    tr.key("OPENAI_API_KEY")
+
+    @patch.object(tr, "OPENAI_KEY_FILE", Path("/nonexistent/sangkeuh-test-key"))
     async def test_missing_key_no_network(self):
         with patch.dict(os.environ, OPENAI_API_KEY=""), patch.object(tr.OpenAI, "post") as post:
             with self.assertRaises(tr.TranslationError):

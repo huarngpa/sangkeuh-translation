@@ -3,6 +3,7 @@ import asyncio
 import os
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Protocol
 
 import boto3
@@ -101,8 +102,20 @@ class Gemini(HTTPTranslator):
         return "".join(p["text"] for p in answer["content"]["parts"] if not p.get("thought"))
 
 
+OPENAI_KEY_FILE = Path.home() / ".config" / "sangkeuh-translation" / "openai_api_key"
+
+
 def key(name):
     value = os.getenv(name)
+    if not value and name == "OPENAI_API_KEY":
+        try:
+            if OPENAI_KEY_FILE.stat().st_mode & 0o077:
+                raise TranslationError("Set the OpenAI key file permissions to 600.")
+            value = OPENAI_KEY_FILE.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            pass
+        except (OSError, UnicodeError):
+            raise TranslationError("Cannot read the OpenAI key file.") from None
     if not value:
         raise TranslationError(f"Configure {name} on the server.")
     return value

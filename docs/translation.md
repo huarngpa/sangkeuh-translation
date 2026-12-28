@@ -8,8 +8,10 @@ Copy `.env.example` to `.env`, set the provider and optionally its model, then r
 | --- | --- | --- |
 | ollama | llama3.2 | Local Ollama on port 11434 |
 | bedrock | openai.gpt-oss-120b-1:0 | AWS SDK credentials, region and permission to invoke the selected model |
-| openai | gpt-5.4 | OPENAI_API_KEY |
+| openai | gpt-5.4 | OPENAI_API_KEY or private key file |
 | gemini | gemini-2.5-flash | GEMINI_API_KEY |
+
+The OpenAI adapter reads `OPENAI_API_KEY` first, then `~/.config/sangkeuh-translation/openai_api_key` (a single raw key with file mode 600). To try it for one session, run `TRANSLATION_PROVIDER=openai ./start.command`. Storing the key alone leaves the app in local mode.
 
 To try Kimi for one session with existing AWS access, stop the local server first, then run the following.
 
