@@ -1,50 +1,23 @@
-"""Local speech adapters. Both accept identical mono 16 kHz PCM16 samples."""
+"""One local Omnilingual checkpoint shared by the two decoding settings."""
 import os
-import gc
+from functools import lru_cache
 from pathlib import Path
 
 MODELS = Path(".models")
-ENGINES = ("omni", "mms")
+ENGINES = ("omni", "auto")
 
 
-# Accessed only under the server's speech lock.
-_loaded = {}
-
-
-def load_asr(engine, comparing=False):
+@lru_cache(maxsize=1)
+def load_asr():
     import torch
+    from transformers import AutoProcessor, OmniASRForConditionalGeneration
 
-    if not comparing and any(name != engine for name in _loaded):
-        for name in tuple(_loaded):
-            if name != engine:
-                del _loaded[name]
-        gc.collect()
-        if torch.backends.mps.is_available():
-            torch.mps.empty_cache()
-    if engine not in _loaded:
-        _loaded[engine] = _load(engine)
-    return _loaded[engine]
-
-
-def _load(engine):
-    import torch
-    from transformers import AutoProcessor, OmniASRForConditionalGeneration, Wav2Vec2ForCTC, Wav2Vec2Processor
-
+    path = MODELS / "omni"
     gpu = torch.backends.mps.is_available() and os.getenv("ASR_DEVICE", "auto") != "cpu"
-    options = dict(local_files_only=True, use_safetensors=True)
-    if engine == "omni":
-        path = MODELS / "omni"
-        processor = AutoProcessor.from_pretrained(path, local_files_only=True)
-        model = OmniASRForConditionalGeneration.from_pretrained(
-            path, dtype=torch.float16 if gpu else torch.float32, **options)
-    elif engine == "mms":
-        processor = Wav2Vec2Processor.from_pretrained(str(MODELS), target_lang="cfm", local_files_only=True)
-        model = Wav2Vec2ForCTC.from_pretrained(
-            str(MODELS), dtype=torch.float16 if gpu else torch.float32, **options)
-        model.load_adapter("cfm", **options)
-    else:
-        raise ValueError("Unknown local speech model")
-    model.eval()
+    processor = AutoProcessor.from_pretrained(path, local_files_only=True)
+    model = OmniASRForConditionalGeneration.from_pretrained(
+        path, dtype=torch.float16 if gpu else torch.float32, local_files_only=True,
+        use_safetensors=True).eval()
     if gpu:
         try:
             model.to("mps")
@@ -54,25 +27,24 @@ def _load(engine):
 
 
 def decode(engine, processor, model, samples):
-    if engine == "omni":
-        batch = processor.apply_transcription_request(audio=samples, language="cfm_Latn")
-        batch.to(model.device, dtype=model.dtype)
-        ids = model.generate(**batch, do_sample=False, max_new_tokens=192)
-        prediction = ids[:, batch["input_ids"].shape[1]:].cpu()
-        return processor.decode(prediction, skip_special_tokens=True)[0].strip()
-    batch = processor(samples, sampling_rate=16000, return_tensors="pt")
-    prediction = model(**batch.to(model.device, dtype=model.dtype)).logits.argmax(-1).cpu()
-    return processor.batch_decode(prediction)[0].strip()
+    language = "cfm_Latn" if engine == "omni" else None
+    batch = processor.apply_transcription_request(audio=samples, language=language)
+    batch.to(model.device, dtype=model.dtype)
+    ids = model.generate(**batch, do_sample=False, max_new_tokens=192)
+    prediction = ids[:, batch["input_ids"].shape[1]:].cpu()
+    return processor.decode(prediction, skip_special_tokens=True)[0].strip()
 
 
-def recognize(data, engine, comparing=False, metrics=None):
+def recognize(data, engine, metrics=None):
     import numpy as np
     import torch
 
-    cold = engine not in _loaded
-    processor, model = load_asr(engine, comparing)
+    if engine not in ENGINES:
+        raise ValueError("Unknown recognition setting")
+    cold = not load_asr.cache_info().currsize
+    processor, model = load_asr()
     if metrics is not None:
-        metrics.update(cold=cold, device=model.device.type, comparing=comparing)
+        metrics.update(cold=cold, device=model.device.type)
     samples = np.frombuffer(data, dtype="<i2").astype("float32") / 32768
     with torch.inference_mode():
         try:

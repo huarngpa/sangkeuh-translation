@@ -95,7 +95,7 @@ async def speech(request: Request):
     metrics = request.state.metrics
     engine = request.headers.get("x-recognizer", "omni")
     if engine not in ENGINES:
-        raise HTTPException(400, "Choose a local speech model.")
+        raise HTTPException(400, "Choose Falam or automatic language detection.")
     metrics["engine"] = engine
     if speech_lock.locked():
         metrics["reason"] = "busy"
@@ -106,15 +106,14 @@ async def speech(request: Request):
         raise HTTPException(400, "Use 0.2 to 10 seconds of audio.")
     async with speech_lock:
         try:
-            comparing = request.headers.get("x-compare") == "1"
-            text = await asyncio.to_thread(recognize, data, engine, comparing, metrics)
+            text = await asyncio.to_thread(recognize, data, engine, metrics)
             metrics["chars"] = len(text)
             if not text:
                 metrics["reason"] = "no_words"
             return {"text": text}
         except Exception as exc:
             metrics["reason"] = type(exc).__name__
-            raise HTTPException(503, f"Local {engine} recognition failed. Check the model installation or switch recognizers.") from None
+            raise HTTPException(503, f"Local {engine} recognition failed. Check the Omnilingual installation.") from None
 
 
 provider = os.getenv("TRANSLATION_PROVIDER", "ollama").strip().lower()

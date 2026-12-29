@@ -9,11 +9,10 @@
 <main>
 <h1>Falam <span>→</span> English</h1>
 <p id="status" role="status">Press Record once. Keep speaking until you’re done.</p>
-<label class="engine">Speech model
+<label class="engine">Omnilingual
 <select id="engine">
-<option value="omni">Omnilingual · Falam</option>
-<option value="mms">MMS · Falam</option>
-<option value="compare">Compare both · Falam only</option>
+<option value="omni">Falam hint</option>
+<option value="auto">Auto language</option>
 </select></label>
 <div id="wave" aria-hidden="true"></div>
 <button id="record">
@@ -23,8 +22,9 @@
 <div id="progress"></div>
 <section id="lines" hidden aria-label="Live transcript" aria-live="polite"></section>
 </main>
-<footer><span id="provider">Checking translation provider…</span><span id="trace"></span></footer>
+<footer><a href="/web/review.html" target="_blank" rel="noopener">Review clips &amp; vocabulary</a> · <span id="provider">Checking translation provider…</span><span id="trace"></span></footer>
 <script src="/web/provider.js"></script>
+<script src="/web/vocabulary.js"></script>
 <script src="/web/translate.js"></script>
 </body>
 </html>

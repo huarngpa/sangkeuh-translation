@@ -6,7 +6,7 @@
 
 ## 1. Establish what is failing
 
-The app currently uses [OmniASR LLM 300M v2](https://huggingface.co/hf-audio/omniasr-llm-300m-v2) with the Falam hint `cfm_Latn`. [speech.py](../speech.py) also supports MMS with its `cfm` adapter. The existing logs contain timings and character counts. They cannot tell us which words were wrong or recreate past audio.
+The app currently uses [OmniASR LLM 300M v2](https://huggingface.co/hf-audio/omniasr-llm-300m-v2) with the Falam hint `cfm_Latn`. MMS was retired from the live app after memory pressure during comparison. Use the historical version at `06ee8c7` separately if an MMS baseline is needed. The existing logs contain timings and character counts. They cannot tell us which words were wrong or recreate past audio.
 
 | Observation | First experiment | Decision |
 | --- | --- | --- |

@@ -65,3 +65,13 @@ On the eight separate machine transcripts from the Parte recording, medium reaso
 The live GPT-5.4 default is now low reasoning. To compare, run `OPENAI_REASONING=medium ./start-openai.command`. The comparison used the same eight Luke excerpts in order with up to three preceding excerpts. Median API time was 1.73 seconds at low effort and 2.49 seconds at medium. Both preserved the main meaning on most examples, though low rendered strong drink as beer in verse 15. These familiar passages are a small smoke test. They cannot establish accuracy for a live event.
 
 Continuous mode uses up to five previous groups, plus an optional following group for a single recovery attempt. Match diagnostics by session and starting segment. A grouped line may cover multiple segments. A translation event with `following: true` is a recovery attempt for that same line. Count the last result per group when evaluating recovery.
+
+## Speech experiments before training
+
+The app uses one local checkpoint. The Falam hint and automatic language settings share its weights. The old dual-model comparison is retired. The live model can fall behind on sustained speech even with one model, so measure pending segments during rehearsals.
+
+On one [public Parte recording](https://megavoice.com/media-cloud/m037894-luke-cfm-falam-chin-audio-bible/) joined to a synthetic English AV sentence, both modes recovered the English words. The two settings differed on names and number formatting. A constructed clip cannot establish accuracy for natural switches. The Falam hint remains the default. Collect fluent corrections on the review page before changing that decision.
+
+The [hosted OmniASR CTC 7B v2 demo](https://huggingface.co/spaces/hugging-apps/hf-audio-omniasr-ctc-7b-v2) processed three public clips in 3.95, 0.53 and 0.41 seconds including network time. It used ɛ in both names on the first clip. It is a different decoder architecture and has no verified spelling advantage. No user recordings were uploaded. This demo is not part of the app.
+
+[Chinland InfoTech](https://chinlandinfotech.com/projects) lists Falam speech recognition. [Chin Voice Lab](https://chinvoicelab.com/) requires sign-in. Public API access, retention and usage rights still need verification. Any future remote speech test with participant audio requires appropriate consent.

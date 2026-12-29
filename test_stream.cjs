@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const browser=await chromium.launch()
 try{
 const page=await browser.newPage()
-await page.goto('http://127.0.0.1:8765/')
+await page.goto('http://127.0.0.1:8766/')
 const metrics=await page.evaluate(async()=>{
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  let maxContext=0, errors=0, drops=0

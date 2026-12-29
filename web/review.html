@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clip review · Sangkeuh</title>
+<link rel="stylesheet" href="/web/translate.css">
+<style>
+main{padding:16px 0;text-align:left;width:min(92%,760px)}
+h1{font-size:32px}h2{font-size:20px;margin-top:28px}
+textarea,input[type=text],audio{display:block;width:100%;margin:8px 0 14px}
+textarea,input[type=text]{background:#142020;border:1px solid #526962;color:white;border-radius:10px;font:inherit;padding:10px}
+button{display:inline-flex;font-size:16px;padding:10px 16px;min-width:0;margin:6px 4px 6px 0}
+label{display:block;margin:8px 0}
+small{color:#b8cbc2}
+#notice,#saved{color:var(--mint)}
+#clip{margin:15px 0;border-block:1px solid #415a50;padding:16px 0}
+.hyp{overflow-wrap:anywhere;margin:3px 0 12px}
+</style>
+<main>
+<a href="/">← Live translator</a>
+<h1>Falam &amp; English clip review</h1>
+<p>Record one sentence of up to 10 seconds. Compare two settings of the same local model. English translation is off.</p>
+<label><input type="checkbox" id="consent"> Everyone speaking agrees to recording and local review.</label>
+<button id="record" disabled>Record</button>
+<p id="notice" role="status"></p>
+<div id="clip" hidden>
+<audio controls></audio>
+<small>Falam hint · original</small><p class="hyp" id="omni"></p>
+<small>Automatic language · original</small><p class="hyp" id="auto"></p>
+<label>What was actually said, including English words
+<textarea rows="2" id="reference" placeholder="Listen, then transcribe exactly. Keep t and ṭ distinct."></textarea></label>
+<label>Anonymous speaker ID <input type="text" id="speaker" placeholder="spk-01" maxlength="32"></label>
+<label><input type="checkbox" id="permission"> I have permission to save this recording and transcript for local evaluation and training.</label>
+<button id="save" disabled>Download reviewed clip</button>
+<button id="discard">Discard</button>
+<p id="saved" role="status"></p>
+<small>The download includes voice data. Keep it private. Nothing is saved automatically.</small>
+</div>
+<h2>Vocabulary for live captions</h2>
+<p>Enter one correction per line, using <code>heard phrase =&gt; preferred spelling</code>. Use complete words and phrases. Confirm spellings with a fluent speaker.</p>
+<textarea id="rules" rows="5" aria-label="Vocabulary"></textarea>
+<button id="apply">Save vocabulary</button>
+<p id="feedback" role="status"></p>
+<small>Rules stay in this browser on this port. Matching words in future live captions are corrected before translation. Review clips always show the raw output.</small>
+</main>
+<script src="/web/vocabulary.js"></script>
+<script src="/web/review.js"></script>
+</html>

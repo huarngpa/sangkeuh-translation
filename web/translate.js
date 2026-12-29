@@ -1,19 +1,5 @@
 const engine = document.querySelector('#engine')
-const title = document.querySelector('h1')
-const normalTitle = title.cloneNode(true)
-if (new URLSearchParams(location.search).get('compare') === '1') engine.value = 'compare'
-function configure() {
-  const compare = engine.value === 'compare'
-  document.body.classList.toggle('compare',compare)
-  if (compare) title.textContent = 'Compare Falam transcripts'
-  else title.replaceChildren(...normalTitle.cloneNode(true).childNodes)
-  result.replaceChildren()
-  result.hidden = true
-  progress.textContent = ''
-  document.querySelector('#trace').textContent = ''
-  state(compare?'One recording, two local transcripts. No English translation.':
-    'Press Record once. Keep speaking until you’re done.', 'Record')
-}
+if (new URLSearchParams(location.search).has('compare')) location.replace('/web/review.html')
 const button = document.querySelector('#record')
 const message = document.querySelector('#status')
 const result = document.querySelector('section')
@@ -53,7 +39,7 @@ function report(s, event, segment = s.seq, samples = 0) {
 
 async function send(s, id, path, body, recognizer = s.engine || "omni") {
   const response = await fetch(path, {
-    method:'POST', headers:{'X-Studio':'1','X-Trace':s.trace,'X-Segment':String(id),'X-Recognizer':recognizer,'X-Compare':s.engine==='compare'?'1':'0',
+    method:'POST', headers:{'X-Studio':'1','X-Trace':s.trace,'X-Segment':String(id),'X-Recognizer':recognizer,
       'X-Provider':s.provider,'Content-Type':path==='/speech'?'application/octet-stream':'application/json'},
     body, signal:AbortSignal.timeout(90000)
   })
@@ -93,12 +79,6 @@ function row(s) {
   source.className = 'falam'
   target.className = 'english pending'
   source.textContent = 'Recognizing Falam…'
-  if (s.engine === 'compare') {
-    article.className = 'pair'
-    source.textContent = 'Recognizing…'
-    target.textContent = 'Waiting…'
-    target.className = 'baseline'
-  }
   article.append(stamp, source, target)
   render(()=>{
     result.hidden = false
@@ -211,36 +191,14 @@ function breakContext(s) {
   s.previous = null
 }
 
-async function compareModels(s,item) {
-  let failed = false
-  for (const [name,cell] of [['omni',item.source],['mms',item.target]]) {
-    cell.textContent = 'Recognizing…'
-    try {
-      const text = await send(s,item.id,'/speech',item.audio,name)
-      render(()=>{ cell.textContent = text || 'No words recognized.' })
-      if (!text) failed = true
-    } catch (error) {
-      cell.textContent = error.message
-      failed = true
-    }
-  }
-  delete item.audio
-  if (failed) s.gaps++
-  report(s,failed?'request_failed':'ready',item.id)
-}
-
 async function recognize(s) {
   if (s.recognizing) return
   s.recognizing = true
   while (s.audio.length) {
     const item = s.audio.shift()
-    if (s.engine === 'compare') {
-      await compareModels(s,item)
-      continue
-    }
     if (item.id !== s.last+1) breakContext(s)
     try {
-      item.text = await send(s,item.id,'/speech',item.audio)
+      item.text = vocabulary.apply(await send(s,item.id,'/speech',item.audio))
       delete item.audio
       if (!item.text) {
         breakContext(s)
@@ -348,7 +306,7 @@ async function start() {
     clearTimeout(s.timer)
     document.body.classList.add('listening','session')
     report(s,'listening')
-    state(s.engine==='compare'?'Listening · Comparing both models locally':'Listening continuously · Falam above English','Stop')
+    state('Listening continuously · Falam above English','Stop')
     update(s)
     keepAwake(s)
     let ticks = 0
@@ -363,8 +321,6 @@ async function start() {
   }
 }
 
-engine.onchange = configure
-configure()
 button.onclick = ()=>active?stop(active):start()
 document.addEventListener('visibilitychange',()=>{if(active && !document.hidden)keepAwake(active)})
 window.addEventListener('pagehide',()=>{

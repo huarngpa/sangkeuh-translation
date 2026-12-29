@@ -71,6 +71,11 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
                 await tr.translate(tr.build("openai"), "source")
             post.assert_not_called()
 
+    async def test_english_passthrough_requires_explicit_marker(self):
+        adapter = Mock(translate=AsyncMock(return_value="ENGLISH_ONLY"))
+        text = "Turn on microphone two."
+        self.assertEqual(await tr.translate(adapter, text, ["prior"]), text)
+
     async def test_reject_unusable(self):
         for draft in ["", "UNKNOWN", "source", "I don't know.", "a"*401]:
             with self.assertRaises(tr.NoTranslation):
